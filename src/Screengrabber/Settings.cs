@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Windows.Input;
 
 namespace Screengrabber;
 
@@ -59,8 +60,11 @@ internal sealed class ShareTarget
 
 internal sealed class Settings
 {
-    /// <summary>Steps through snip → whole screen → open the folder → new snip.</summary>
+    /// <summary>Starts a snip; pressed again during one, grabs the whole screen.</summary>
     public Hotkey CaptureHotkey { get; set; } = Hotkey.DefaultCapture;
+
+    /// <summary>Opens the screenshot's folder. Only registered while the post-capture panel is showing.</summary>
+    public Hotkey OpenFolderHotkey { get; set; } = Hotkey.DefaultOpenFolder;
 
     /// <summary>Copies the file path. Only registered while the post-capture panel is showing.</summary>
     public Hotkey CopyPathHotkey { get; set; } = Hotkey.DefaultCopyPath;
@@ -113,10 +117,11 @@ internal sealed class Settings
     /// 3: share targets deliver by drop/typing instead of the clipboard.
     /// 4: share hotkey Ctrl+3 → Ctrl+2; Claude Code, Codex and Grok Bot use point-and-drop like Slack.
     /// 5: after a capture the capture key opens the folder; copy path Ctrl+1, copy image Ctrl+2, share Ctrl+3.
+    /// 6: the capture key only captures; open folder, copy path, copy image, share are Ctrl+1 to Ctrl+4.
     /// </summary>
     public int Version { get; set; }
 
-    private const int CurrentVersion = 5;
+    private const int CurrentVersion = 6;
 
     public static List<ShareTarget> CloneTargets(IEnumerable<ShareTarget> targets) =>
         JsonSerializer.Deserialize<List<ShareTarget>>(JsonSerializer.Serialize(targets, JsonOptions), JsonOptions)!;
@@ -163,11 +168,14 @@ internal sealed class Settings
         return settings;
     }
 
+    /// <summary>
+    /// Each step uses the key values of its time rather than today's defaults, so the steps chain correctly.
+    /// Keys only move if they were still the old defaults; a deliberate choice is kept.
+    /// </summary>
     private void Migrate()
     {
-        // Only move the share hotkey if it was still the old default; a deliberate choice is kept.
-        if (Version < 2 && ShareHotkey == new Hotkey(System.Windows.Input.ModifierKeys.Control, System.Windows.Input.Key.Home))
-            ShareHotkey = Hotkey.DefaultShare;
+        if (Version < 2 && ShareHotkey == Ctrl(Key.Home))
+            ShareHotkey = Ctrl(Key.D3);
 
         if (Version < 3)
         {
@@ -193,8 +201,8 @@ internal sealed class Settings
 
         if (Version < 4)
         {
-            if (ShareHotkey == new Hotkey(System.Windows.Input.ModifierKeys.Control, System.Windows.Input.Key.D3))
-                ShareHotkey = Hotkey.DefaultShare;
+            if (ShareHotkey == Ctrl(Key.D3))
+                ShareHotkey = Ctrl(Key.D2);
             foreach (var target in ShareTargets)
             {
                 if (target.Method == ShareMethod.App && target.FocusProcess is "claude" or "ChatGPT" or "Grok Bot")
@@ -205,18 +213,37 @@ internal sealed class Settings
         if (Version < 5)
         {
             // Move the old defaults (image Ctrl+1, share Ctrl+2) up one to make room for copy path on Ctrl+1.
-            var ctrl = System.Windows.Input.ModifierKeys.Control;
-            if (CopyImageHotkey == new Hotkey(ctrl, System.Windows.Input.Key.D1) && ShareHotkey == new Hotkey(ctrl, System.Windows.Input.Key.D2))
+            if (CopyImageHotkey == Ctrl(Key.D1) && ShareHotkey == Ctrl(Key.D2))
             {
-                CopyImageHotkey = Hotkey.DefaultCopyImage;
-                ShareHotkey = Hotkey.DefaultShare;
+                CopyImageHotkey = Ctrl(Key.D2);
+                ShareHotkey = Ctrl(Key.D3);
             }
-            // Customised keys stay; give copy path the first free Ctrl+digit.
-            var taken = new HashSet<Hotkey> { CaptureHotkey, CopyImageHotkey, ShareHotkey };
-            for (var key = System.Windows.Input.Key.D1; taken.Contains(CopyPathHotkey) && key <= System.Windows.Input.Key.D9; key++)
-                CopyPathHotkey = new Hotkey(ctrl, key);
+            CopyPathHotkey = FirstFreeCtrlDigit(CaptureHotkey, CopyImageHotkey, ShareHotkey);
+        }
+
+        if (Version < 6)
+        {
+            // Move path/image/share up one to make room for open folder on Ctrl+1.
+            if (CopyPathHotkey == Ctrl(Key.D1) && CopyImageHotkey == Ctrl(Key.D2) && ShareHotkey == Ctrl(Key.D3))
+            {
+                CopyPathHotkey = Ctrl(Key.D2);
+                CopyImageHotkey = Ctrl(Key.D3);
+                ShareHotkey = Ctrl(Key.D4);
+            }
+            OpenFolderHotkey = FirstFreeCtrlDigit(CaptureHotkey, CopyPathHotkey, CopyImageHotkey, ShareHotkey);
         }
         Version = CurrentVersion;
+    }
+
+    private static Hotkey Ctrl(Key key) => new(ModifierKeys.Control, key);
+
+    /// <summary>The lowest of Ctrl+1 to Ctrl+9 that isn't taken. (At most four keys are, so there always is one.)</summary>
+    private static Hotkey FirstFreeCtrlDigit(params Hotkey[] taken)
+    {
+        Key key = Key.D1;
+        while (Array.IndexOf(taken, Ctrl(key)) >= 0)
+            key++;
+        return Ctrl(key);
     }
 
     public void Save()

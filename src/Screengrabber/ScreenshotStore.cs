@@ -23,11 +23,20 @@ internal static class ScreenshotStore
 
         string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
         string path = Path.Combine(folder, $"Screenshot_{stamp}.png");
-        for (int n = 2; File.Exists(path); n++)
-            path = Path.Combine(folder, $"Screenshot_{stamp}_{n}.png");
-
-        File.WriteAllBytes(path, png);
-        return path;
+        for (int n = 2; ; n++)
+        {
+            try
+            {
+                // CreateNew claims the name atomically: rapid shots can be saving at the same time.
+                using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+                file.Write(png);
+                return path;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                path = Path.Combine(folder, $"Screenshot_{stamp}_{n}.png");
+            }
+        }
     }
 
     /// <summary>Opens the Screenshots folder in Explorer, optionally with a file selected.</summary>

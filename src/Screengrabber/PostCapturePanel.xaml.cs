@@ -12,7 +12,7 @@ using Rectangle = System.Drawing.Rectangle;
 namespace Screengrabber;
 
 /// <summary>
-/// Small always-on-top card in the upper right after a capture: thumbnail, filename, and the next-step hotkeys.
+/// Small always-on-top card in the upper right after a capture: thumbnail, filename, and the next-step buttons.
 /// Never takes focus, so you keep typing where you were.
 /// </summary>
 public partial class PostCapturePanel : Window
@@ -26,31 +26,23 @@ public partial class PostCapturePanel : Window
     private readonly Rectangle _workArea;
 
     public string ImagePath { get; }
-    /// <summary>The capture key already opened the folder, so pressing it again starts a new snip.</summary>
-    public bool FolderOpened { get; private set; }
     internal Rectangle WorkArea => _workArea;
 
-    /// <summary>The "copy path" row was clicked (same as pressing the copy-path hotkey).</summary>
-    public event EventHandler? CopyPathRequested;
-
-    /// <summary>The "open folder" row was clicked (same as pressing the capture hotkey).</summary>
+    // Raised when a button is clicked. Each does the same as its hotkey.
     public event EventHandler? OpenFolderRequested;
-
-    /// <summary>The "copy image" row was clicked (same as pressing the copy-image hotkey).</summary>
+    public event EventHandler? CopyPathRequested;
     public event EventHandler? CopyImageRequested;
-
-    /// <summary>The "share" row was clicked (same as pressing the share hotkey).</summary>
     public event EventHandler? ShareRequested;
 
     /// <param name="workArea">The monitor's work area in physical pixels.</param>
     internal PostCapturePanel(string imagePath, byte[] png, int imageWidth, Rectangle workArea,
-        TimeSpan autoCloseAfter, Hotkey captureHotkey, Hotkey copyPathHotkey, Hotkey copyImageHotkey, Hotkey shareHotkey)
+        TimeSpan autoCloseAfter, Hotkey openFolderHotkey, Hotkey copyPathHotkey, Hotkey copyImageHotkey, Hotkey shareHotkey)
     {
         ImagePath = imagePath;
         _workArea = workArea;
         InitializeComponent();
 
-        CaptureKeyText.Text = captureHotkey.DisplayText;
+        OpenFolderKeyText.Text = openFolderHotkey.DisplayText;
         CopyPathKeyText.Text = copyPathHotkey.DisplayText;
         CopyImageKeyText.Text = copyImageHotkey.DisplayText;
         ShareKeyText.Text = shareHotkey.DisplayText;
@@ -69,10 +61,10 @@ public partial class PostCapturePanel : Window
         CloseButton.MouseLeftButtonUp += (_, _) => Close();
         FileName.MouseLeftButtonUp += (_, _) => ScreenshotStore.OpenFolder(Path.GetDirectoryName(ImagePath)!, ImagePath);
         HookUpThumbnailDrag();
-        OpenFolderRow.MouseLeftButtonUp += (_, _) => OpenFolderRequested?.Invoke(this, EventArgs.Empty);
-        CopyPathRow.MouseLeftButtonUp += (_, _) => CopyPathRequested?.Invoke(this, EventArgs.Empty);
-        CopyImageRow.MouseLeftButtonUp += (_, _) => CopyImageRequested?.Invoke(this, EventArgs.Empty);
-        ShareRow.MouseLeftButtonUp += (_, _) => ShareRequested?.Invoke(this, EventArgs.Empty);
+        OpenFolderButton.Click += (_, _) => OpenFolderRequested?.Invoke(this, EventArgs.Empty);
+        CopyPathButton.Click += (_, _) => CopyPathRequested?.Invoke(this, EventArgs.Empty);
+        CopyImageButton.Click += (_, _) => CopyImageRequested?.Invoke(this, EventArgs.Empty);
+        ShareButton.Click += (_, _) => ShareRequested?.Invoke(this, EventArgs.Empty);
 
         SourceInitialized += (_, _) => MakeNonActivating();
     }
@@ -116,20 +108,16 @@ public partial class PostCapturePanel : Window
         RestartTimer();
     }
 
-    internal void MarkFolderOpened()
+    internal void MarkFolderOpened() => MarkDone(OpenFolderText, "✓ Folder opened");
+
+    internal void MarkPathCopied() => MarkDone(CopyPathText, "✓ Path copied");
+
+    internal void MarkImageCopied() => MarkDone(CopyImageText, "✓ Image copied");
+
+    private void MarkDone(TextBlock label, string text)
     {
-        FolderOpened = true;
-        MarkDone(OpenFolderHint, "✓ Folder opened");
-    }
-
-    internal void MarkPathCopied() => MarkDone(CopyPathHint, "✓ Path copied");
-
-    internal void MarkImageCopied() => MarkDone(CopyImageHint, "✓ Image copied");
-
-    private void MarkDone(TextBlock hint, string text)
-    {
-        hint.Text = text;
-        hint.Foreground = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
+        label.Text = text;
+        label.Foreground = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
         // Give a full countdown so there's still time for the next step.
         if (!IsMouseOver)
             RestartTimer();

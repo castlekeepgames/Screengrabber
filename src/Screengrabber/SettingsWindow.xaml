@@ -45,31 +45,39 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="8" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="8" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <StackPanel VerticalAlignment="Center">
+            <StackPanel Grid.Row="0" VerticalAlignment="Center">
                 <TextBlock Text="Capture" />
-                <TextBlock Style="{StaticResource Note}" Text="Snip → whole screen. After a capture: open folder, then new snip" />
+                <TextBlock Style="{StaticResource Note}" Text="Starts a snip; press again for the whole screen" />
             </StackPanel>
-            <TextBox x:Name="CaptureHotkeyBox" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+            <TextBox x:Name="CaptureHotkeyBox" Grid.Row="0" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
 
             <StackPanel Grid.Row="2" VerticalAlignment="Center">
-                <TextBlock Text="Copy path" />
-                <TextBlock Style="{StaticResource Note}" Text="Only active while the post-capture panel is showing" />
+                <TextBlock Text="Open folder" />
+                <TextBlock Style="{StaticResource Note}" Text="While the panel is showing" />
             </StackPanel>
-            <TextBox x:Name="CopyPathHotkeyBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+            <TextBox x:Name="OpenFolderHotkeyBox" Grid.Row="2" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
 
             <StackPanel Grid.Row="4" VerticalAlignment="Center">
-                <TextBlock Text="Copy image" />
-                <TextBlock Style="{StaticResource Note}" Text="Only active while the post-capture panel is showing" />
+                <TextBlock Text="Copy path" />
+                <TextBlock Style="{StaticResource Note}" Text="While the panel is showing" />
             </StackPanel>
-            <TextBox x:Name="CopyImageHotkeyBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+            <TextBox x:Name="CopyPathHotkeyBox" Grid.Row="4" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
 
             <StackPanel Grid.Row="6" VerticalAlignment="Center">
-                <TextBlock Text="Share" />
-                <TextBlock Style="{StaticResource Note}" Text="Panel showing, and to drop into an app" />
+                <TextBlock Text="Copy image" />
+                <TextBlock Style="{StaticResource Note}" Text="While the panel is showing" />
             </StackPanel>
-            <TextBox x:Name="ShareHotkeyBox" Grid.Row="6" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+            <TextBox x:Name="CopyImageHotkeyBox" Grid.Row="6" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
+
+            <StackPanel Grid.Row="8" VerticalAlignment="Center">
+                <TextBlock Text="Share" />
+                <TextBlock Style="{StaticResource Note}" Text="While the panel is showing, and to drop into an app" />
+            </StackPanel>
+            <TextBox x:Name="ShareHotkeyBox" Grid.Row="8" Grid.Column="1" Style="{StaticResource HotkeyBox}" />
         </Grid>
         <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0"
                    Text="Click a box, then press the new combination. If nothing happens, another app already uses that combination. Hotkeys are paused while this window is open." />

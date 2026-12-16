@@ -16,6 +16,7 @@ public partial class App : Application
     private const int CopyImageHotkeyId = 3;
     private const int DropHotkeyId = 4;
     private const int CopyPathHotkeyId = 5;
+    private const int OpenFolderHotkeyId = 6;
     private const int TestHotkeyId = 99;
 
     private Mutex? _singleInstance;
@@ -33,10 +34,10 @@ public partial class App : Application
     private bool _installingUpdate;
     private DispatcherTimer? _updateTimer;
 
-    /// <summary>True between the end of a snip and the panel appearing (encoding + saving).</summary>
-    private bool _saving;
-    /// <summary>Capture hotkey pressed while saving: open the folder as soon as the file exists.</summary>
-    private bool _openFolderWhenSaved;
+    /// <summary>A snip is about to start (waiting for the panel or tray menu to disappear first).</summary>
+    private bool _startingSnip;
+    /// <summary>Counts shots, so that with several saving at once only the newest gets a panel.</summary>
+    private int _lastShot;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -74,7 +75,7 @@ public partial class App : Application
         _tray.SetHotkey(_settings.CaptureHotkey);
         _tray.SnipRequested += (_, _) =>
         {
-            if (_session == null && !_saving)
+            if (_session == null)
                 StartSnip(TimeSpan.FromMilliseconds(200)); // let the tray menu fade out first
         };
         _tray.OpenFolderRequested += (_, _) => ScreenshotStore.OpenFolder(_settings.ResolvedSaveFolder);
@@ -306,30 +307,37 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// The capture hotkey steps through the flow:
-    /// snip → (again) whole screen → (again) open the folder → (again) start a new snip.
+    /// The capture hotkey only ever captures: it starts a snip, or during one grabs the whole screen. That holds
+    /// while the last shot is still saving or its panel is up, so shots can be taken in quick succession.
     /// </summary>
     private void OnCaptureHotkey()
     {
         if (_session != null)
-        {
             _session.CaptureWholeScreen();
-        }
-        else if (_saving)
-        {
-            _openFolderWhenSaved = true;
-        }
-        else if (_panel is { FolderOpened: false })
-        {
-            OpenFolder(_panel);
-        }
         else
-        {
             StartSnip(TimeSpan.Zero);
-        }
     }
 
     private async void StartSnip(TimeSpan delay)
+    {
+        if (_startingSnip)
+            return;
+        _startingSnip = true;
+        try
+        {
+            await ClearScreen(delay);
+            MemoryTrim.Cancel();
+            _session = SnipSession.Start(_settings.CaptureHotkey);
+            _session.Finished += OnSessionFinished;
+        }
+        finally
+        {
+            _startingSnip = false;
+        }
+    }
+
+    /// <summary>Closes our own windows and waits until they're off the screen, so they aren't in the screenshot.</summary>
+    private async Task ClearScreen(TimeSpan delay)
     {
         _picker?.Close();
         _dropGuide?.Close();
@@ -341,11 +349,6 @@ public partial class App : Application
         }
         if (delay > TimeSpan.Zero)
             await Task.Delay(delay);
-        if (_session != null)
-            return;
-
-        _session = SnipSession.Start(_settings.CaptureHotkey);
-        _session.Finished += OnSessionFinished;
     }
 
     private async void OnSessionFinished(object? sender, Bitmap? shot)
@@ -360,8 +363,7 @@ public partial class App : Application
         // The panel goes on the monitor where the snip happened, which is where the cursor still is.
         Rectangle workArea = Forms.Screen.FromPoint(Forms.Cursor.Position).WorkingArea;
         string folder = _settings.ResolvedSaveFolder;
-        _saving = true;
-        _openFolderWhenSaved = false;
+        int shotNumber = ++_lastShot;
         try
         {
             int width = shot.Width;
@@ -371,19 +373,14 @@ public partial class App : Application
                 png = await Task.Run(() => ScreenshotStore.EncodePng(shot));
             path = await Task.Run(() => ScreenshotStore.Save(png, folder));
 
-            ShowPanel(path, png, width, workArea);
-            if (_openFolderWhenSaved && _panel != null)
-                OpenFolder(_panel);
+            // Already on to the next shot? Then this one's panel would only get in the way (or in the picture).
+            if (shotNumber == _lastShot && _session == null && !_startingSnip)
+                ShowPanel(path, png, width, workArea);
         }
         catch (Exception ex)
         {
             Log.Error(ex);
             _tray?.ShowError("Couldn't save screenshot", ex.Message);
-        }
-        finally
-        {
-            _saving = false;
-            _openFolderWhenSaved = false;
         }
     }
 
@@ -391,7 +388,7 @@ public partial class App : Application
     {
         _panel?.Close();
         var panel = new PostCapturePanel(path, png, imageWidth, workArea, _settings.PanelTimeout,
-            _settings.CaptureHotkey, _settings.CopyPathHotkey, _settings.CopyImageHotkey, _settings.ShareHotkey);
+            _settings.OpenFolderHotkey, _settings.CopyPathHotkey, _settings.CopyImageHotkey, _settings.ShareHotkey);
         panel.OpenFolderRequested += (_, _) => OpenFolder(panel);
         panel.CopyPathRequested += (_, _) => CopyPath(panel);
         panel.CopyImageRequested += (_, _) => CopyImage(panel);
@@ -401,6 +398,7 @@ public partial class App : Application
             if (_panel != panel)
                 return;
             _panel = null;
+            _hotkeys?.Unregister(OpenFolderHotkeyId);
             _hotkeys?.Unregister(CopyPathHotkeyId);
             _hotkeys?.Unregister(CopyImageHotkeyId);
             _hotkeys?.Unregister(ShareHotkeyId);
@@ -410,23 +408,16 @@ public partial class App : Application
         panel.ShowInCorner();
 
         // These hotkeys are only ours while the panel is up, so e.g. Ctrl+1 keeps working everywhere else.
-        // If another app owns one, the panel's rows are still clickable.
+        // If another app owns one, the panel's buttons still work.
         if (_tray?.Paused != true && _hotkeys != null)
         {
-            Hotkey copyPath = _settings.CopyPathHotkey;
-            Hotkey copyImage = _settings.CopyImageHotkey;
-            Hotkey share = _settings.ShareHotkey;
-            _hotkeys.Register(CopyPathHotkeyId, copyPath.Win32Modifiers, copyPath.VirtualKey, () =>
-            {
-                if (_panel != null)
-                    CopyPath(_panel);
-            });
-            _hotkeys.Register(CopyImageHotkeyId, copyImage.Win32Modifiers, copyImage.VirtualKey, () =>
-            {
-                if (_panel != null)
-                    CopyImage(_panel);
-            });
-            _hotkeys.Register(ShareHotkeyId, share.Win32Modifiers, share.VirtualKey, OpenSharePicker);
+            RegisterPanelHotkey(OpenFolderHotkeyId, _settings.OpenFolderHotkey, () => OpenFolder(panel));
+            RegisterPanelHotkey(CopyPathHotkeyId, _settings.CopyPathHotkey, () => CopyPath(panel));
+            RegisterPanelHotkey(CopyImageHotkeyId, _settings.CopyImageHotkey, () => CopyImage(panel));
+            RegisterPanelHotkey(ShareHotkeyId, _settings.ShareHotkey, OpenSharePicker);
+
+            void RegisterPanelHotkey(int id, Hotkey key, Action action) =>
+                _hotkeys.Register(id, key.Win32Modifiers, key.VirtualKey, action);
         }
     }
 
@@ -561,7 +552,6 @@ public partial class App : Application
         e.Handled = true;
         try { _session?.Cancel(); } catch { }
         _session = null;
-        _saving = false;
     }
 
     protected override void OnExit(ExitEventArgs e)

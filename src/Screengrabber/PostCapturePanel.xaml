@@ -16,24 +16,42 @@
         UseLayoutRounding="True"
         FontFamily="Segoe UI">
     <Window.Resources>
-        <Style x:Key="KeyChip" TargetType="Border">
-            <Setter Property="Background" Value="#FF374151" />
-            <Setter Property="BorderBrush" Value="#FF4B5563" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="6,1" />
-            <Setter Property="Margin" Value="0,0,8,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <Style x:Key="ActionButton" TargetType="Button">
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Margin" Value="3" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" CornerRadius="6" Background="#FF374151" BorderBrush="#FF4B5563" BorderThickness="1">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="#FF2563EB" />
+                                <Setter TargetName="Card" Property="BorderBrush" Value="#FF3B82F6" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="#FF1D4ED8" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ActionText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
         <Style x:Key="KeyText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="#FFB6BECB" />
             <Setter Property="FontFamily" Value="Consolas" />
-            <Setter Property="FontSize" Value="12" />
-        </Style>
-        <Style x:Key="HintText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFD1D5DB" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Margin" Value="0,1,0,0" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
     </Window.Resources>
 
@@ -65,34 +83,33 @@
                            RenderOptions.BitmapScalingMode="HighQuality" Margin="4" />
                 </Border>
 
-                <!-- Each row works by hotkey or by click. -->
-                <StackPanel x:Name="OpenFolderRow" Orientation="Horizontal" Margin="0,0,0,6" Background="Transparent" Cursor="Hand">
-                    <Border Style="{StaticResource KeyChip}">
-                        <TextBlock x:Name="CaptureKeyText" Style="{StaticResource KeyText}" Text="Ctrl+`" />
-                    </Border>
-                    <TextBlock x:Name="OpenFolderHint" Style="{StaticResource HintText}" Text="open folder" />
-                </StackPanel>
-
-                <StackPanel x:Name="CopyPathRow" Orientation="Horizontal" Margin="0,0,0,6" Background="Transparent" Cursor="Hand">
-                    <Border Style="{StaticResource KeyChip}">
-                        <TextBlock x:Name="CopyPathKeyText" Style="{StaticResource KeyText}" Text="Ctrl+1" />
-                    </Border>
-                    <TextBlock x:Name="CopyPathHint" Style="{StaticResource HintText}" Text="copy screenshot path" />
-                </StackPanel>
-
-                <StackPanel x:Name="CopyImageRow" Orientation="Horizontal" Margin="0,0,0,6" Background="Transparent" Cursor="Hand">
-                    <Border Style="{StaticResource KeyChip}">
-                        <TextBlock x:Name="CopyImageKeyText" Style="{StaticResource KeyText}" Text="Ctrl+2" />
-                    </Border>
-                    <TextBlock x:Name="CopyImageHint" Style="{StaticResource HintText}" Text="copy image to clipboard" />
-                </StackPanel>
-
-                <StackPanel x:Name="ShareRow" Orientation="Horizontal" Background="Transparent" Cursor="Hand">
-                    <Border Style="{StaticResource KeyChip}">
-                        <TextBlock x:Name="ShareKeyText" Style="{StaticResource KeyText}" Text="Ctrl+3" />
-                    </Border>
-                    <TextBlock Style="{StaticResource HintText}" Text="share" />
-                </StackPanel>
+                <!-- Each button also has a hotkey. The negative margin cancels the buttons' outer gap. -->
+                <UniformGrid Columns="2" Margin="-3">
+                    <Button x:Name="OpenFolderButton" Style="{StaticResource ActionButton}" AutomationProperties.Name="Open folder">
+                        <StackPanel>
+                            <TextBlock x:Name="OpenFolderText" Style="{StaticResource ActionText}" Text="Open folder" />
+                            <TextBlock x:Name="OpenFolderKeyText" Style="{StaticResource KeyText}" Text="Ctrl+1" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CopyPathButton" Style="{StaticResource ActionButton}" AutomationProperties.Name="Copy path">
+                        <StackPanel>
+                            <TextBlock x:Name="CopyPathText" Style="{StaticResource ActionText}" Text="Copy path" />
+                            <TextBlock x:Name="CopyPathKeyText" Style="{StaticResource KeyText}" Text="Ctrl+2" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="CopyImageButton" Style="{StaticResource ActionButton}" AutomationProperties.Name="Copy image">
+                        <StackPanel>
+                            <TextBlock x:Name="CopyImageText" Style="{StaticResource ActionText}" Text="Copy image" />
+                            <TextBlock x:Name="CopyImageKeyText" Style="{StaticResource KeyText}" Text="Ctrl+3" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ShareButton" Style="{StaticResource ActionButton}" AutomationProperties.Name="Share">
+                        <StackPanel>
+                            <TextBlock x:Name="ShareText" Style="{StaticResource ActionText}" Text="Share" />
+                            <TextBlock x:Name="ShareKeyText" Style="{StaticResource KeyText}" Text="Ctrl+4" />
+                        </StackPanel>
+                    </Button>
+                </UniformGrid>
             </StackPanel>
         </Border>
     </Grid>

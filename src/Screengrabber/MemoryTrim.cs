@@ -24,6 +24,9 @@ internal static class MemoryTrim
         Timer.Start();
     }
 
+    /// <summary>Drops a pending trim, so it can't cause a hitch in the middle of a snip.</summary>
+    public static void Cancel() => Timer.Stop();
+
     private static DispatcherTimer CreateTimer()
     {
         var timer = new DispatcherTimer(DispatcherPriority.ApplicationIdle) { Interval = TimeSpan.FromSeconds(2) };

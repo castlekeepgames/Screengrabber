@@ -14,6 +14,7 @@ public partial class SettingsWindow : Window
     private readonly Settings _original;
     private readonly Func<Hotkey, bool> _isHotkeyAvailable;
     private Hotkey _capture;
+    private Hotkey _openFolder;
     private Hotkey _copyPath;
     private Hotkey _copyImage;
     private Hotkey _share;
@@ -30,14 +31,17 @@ public partial class SettingsWindow : Window
         InitializeComponent();
 
         _capture = current.CaptureHotkey;
+        _openFolder = current.OpenFolderHotkey;
         _copyPath = current.CopyPathHotkey;
         _copyImage = current.CopyImageHotkey;
         _share = current.ShareHotkey;
         CaptureHotkeyBox.Text = _capture.DisplayText;
+        OpenFolderHotkeyBox.Text = _openFolder.DisplayText;
         CopyPathHotkeyBox.Text = _copyPath.DisplayText;
         CopyImageHotkeyBox.Text = _copyImage.DisplayText;
         ShareHotkeyBox.Text = _share.DisplayText;
         HookUpRecorder(CaptureHotkeyBox, hotkey => _capture = hotkey, () => _capture);
+        HookUpRecorder(OpenFolderHotkeyBox, hotkey => _openFolder = hotkey, () => _openFolder);
         HookUpRecorder(CopyPathHotkeyBox, hotkey => _copyPath = hotkey, () => _copyPath);
         HookUpRecorder(CopyImageHotkeyBox, hotkey => _copyImage = hotkey, () => _copyImage);
         HookUpRecorder(ShareHotkeyBox, hotkey => _share = hotkey, () => _share);
@@ -130,11 +134,12 @@ public partial class SettingsWindow : Window
     {
         var hotkeys = new (string Name, Hotkey Key)[]
         {
-            ("capture", _capture), ("copy path", _copyPath), ("copy image", _copyImage), ("share", _share),
+            ("capture", _capture), ("open folder", _openFolder), ("copy path", _copyPath),
+            ("copy image", _copyImage), ("share", _share),
         };
         if (hotkeys.Select(h => h.Key).Distinct().Count() < hotkeys.Length)
         {
-            ShowError("Capture, Copy path, Copy image and Share each need a different hotkey.");
+            ShowError("Each action needs a different hotkey.");
             return;
         }
         // Our own hotkeys are switched off while this window is open, so only other apps can make these fail.
@@ -166,6 +171,7 @@ public partial class SettingsWindow : Window
 
         Settings updated = _original.Clone();
         updated.CaptureHotkey = _capture;
+        updated.OpenFolderHotkey = _openFolder;
         updated.CopyPathHotkey = _copyPath;
         updated.CopyImageHotkey = _copyImage;
         updated.ShareHotkey = _share;
